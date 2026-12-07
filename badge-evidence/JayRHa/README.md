@@ -19,3 +19,15 @@ or user names.
 
 - [Lab 01 anonymized REST evidence](work-iq-lab-01-rest-anonymized.png)
 - [Lab 02 anonymized A2A Inspector evidence](work-iq-lab-02-a2a-inspector-anonymized.png)
+
+## Web IQ
+
+- [Episode 1 notebook with live outputs](../../Web-IQ/1-Web-IQ-Grounding-Agents-with-Real-Time-Web-Search/cookbook/web-iq-cookbook.ipynb)
+- [Screenshot of the final notebook cell](web-iq-episode-01-live-output.png)
+- [Microsoft's Episode 1 instructions](https://github.com/microsoft/iq-series/tree/af68eb05b03e9684e944fb19e7a76caea99ea869/Web-IQ/1-Web-IQ-Grounding-Agents-with-Real-Time-Web-Search/cookbook)
+
+The December 7, 2026 run retrieved seven web and news sources. The Foundry
+answer cited five of them. The MCP server exposed seven tools, and its web
+tool returned two results. When the Responses API returned an empty answer,
+the notebook used Chat Completions on the same deployment. The optional
+full-document and private-preview Commerce examples were skipped.

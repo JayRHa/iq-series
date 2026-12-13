@@ -36,12 +36,9 @@ az ad signed-in-user show --query id -o tsv
 
 Once deployment completes, copy the **Azure AI Search endpoint** and **API key** from the deployment **Outputs** tab. You'll need them in the next step.
 
-> **⚠️ Troubleshooting: Deployment script failed?**
+> **Automatic sample-data setup**
 >
-> Some Azure tenants enforce policies that block key-based access on storage accounts. This can cause the **data seeding script** to fail while all other resources deploy successfully. If this happens, your Azure resources (AI Search, OpenAI, Foundry project, etc.) are fully deployed — only the sample data and knowledge base setup is missing. You can seed the data manually using either of these alternatives:
->
-> 1. **Run the Episode 1 cookbook**: Open the [Episode 1 cookbook](./1-Foundry-IQ-Unlocking-Knowledge-for-Agents/cookbook/) and run it end-to-end — it indexes the same NASA "Earth at Night" sample data to your AI Search and creates the knowledge source and knowledge base.
-> 2. **Seed via Foundry IQ UI**: Create an index in AI Search manually using the [NASA Earth at Night dataset](https://raw.githubusercontent.com/Azure-Samples/azure-search-sample-data/main/nasa-e-book/earth-at-night-json/documents.json), then create a knowledge source and knowledge base pointing to it through the Foundry IQ portal.
+> The deployment seeds the NASA "Earth at Night" data and creates its knowledge source and knowledge base using a managed-identity Container Apps runner, without a shared-key storage mount. The runner becomes ready only after setup succeeds and scales to zero when idle. If setup fails, inspect the runner's console and system logs; see [deployment troubleshooting](../infra/README.md#one-click-deploy).
 
 ### 2. Learn with Copilot
 
@@ -77,3 +74,49 @@ The cookbook notebooks **reuse the same Azure resources** you deployed in Step 1
 3. Paste the values from the Outputs tab — see each cookbook's README for the exact variables needed
 
 > **📍 Where does the `.env` file go?** Each episode's `cookbook/` folder expects its own `.env` file. The notebooks load it with `dotenv` relative to the notebook's location.
+
+### 4. Troubleshooting
+
+#### Python environment
+
+- Check your version with `python --version`. The cookbooks need **Python 3.10 or later**.
+- Use a virtual environment so the notebook kernel and your packages stay in sync. From the repo root:
+
+  ```bash
+  python -m venv .venv
+  # Windows (PowerShell)
+  .venv\Scripts\Activate.ps1
+  # macOS / Linux
+  source .venv/bin/activate
+  python -m pip install -U azure-search-documents==12.1.0b1 azure-ai-projects azure-identity python-dotenv ipykernel
+  ```
+
+- If PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again.
+- If `pip install` fails with SSL or proxy errors on a managed device, your network may block the Python package index. Try a different network or a cloud environment such as GitHub Codespaces.
+
+#### Notebook kernel in VS Code
+
+- Install the **Python** and **Jupyter** extensions for VS Code.
+- Open the notebook, select **Select Kernel** (top right) → **Python Environments**, and choose the `.venv` you created.
+- `ModuleNotFoundError` usually means the kernel uses a different interpreter than the one you installed packages into. Run `import sys; print(sys.executable)` in a cell. If it doesn't point to your `.venv`, switch kernels, or install into the active kernel with `%pip install <package>` and restart the kernel.
+
+#### Sign-in and permissions
+
+The cookbooks authenticate with `DefaultAzureCredential`, which picks up your Azure CLI sign-in.
+
+- Run `az login` in a terminal, then **restart the notebook kernel** so the new sign-in is used. If you have access to multiple tenants, use `az login --tenant <tenant-id>`.
+- Confirm the subscription with `az account show`. Switch with `az account set --subscription <subscription-id>`.
+- `DefaultAzureCredential failed to retrieve a token` or `CredentialUnavailableError` means no usable sign-in was found. Run `az login` again and restart the kernel.
+- `AADSTS` errors mentioning a tenant usually mean you're signed in to the wrong tenant. Sign in with `az login --tenant <tenant-id>`.
+- **401 or 403 from Azure AI Search** usually means a role assignment is missing or still propagating. New role assignments can take up to 10 minutes. Make sure you entered **your own** User Object ID in the deployment form, then list your roles:
+
+  ```bash
+  az role assignment list --assignee $(az ad signed-in-user show --query id -o tsv) --all -o table
+  ```
+
+- **Agent creation fails with a permission error** (for example, `agents/write`): creating and running agents needs the **Foundry User** role on the AI Services account. Cognitive Services Contributor only covers management operations. Assign the role to yourself:
+
+  ```bash
+  AI_SERVICES_ID=$(az cognitiveservices account list -g <resource-group> --query "[?kind=='AIServices'].id" -o tsv)
+  az role assignment create --role "Foundry User" --assignee $(az ad signed-in-user show --query id -o tsv) --scope $AI_SERVICES_ID
+  ```
